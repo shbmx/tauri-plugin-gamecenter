@@ -1,6 +1,6 @@
 {
   "name": "tauri-plugin-gamecenter-api",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "author": "Shubham",
   "description": "JavaScript bindings for tauri-plugin-gamecenter: Apple Game Center (GameKit) sign-in, leaderboards, achievements and the dashboard on iOS and macOS.",
   "license": "MIT OR Apache-2.0",

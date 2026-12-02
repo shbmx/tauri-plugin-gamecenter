@@ -1,6 +1,6 @@
 [package]
 name = "tauri-plugin-gamecenter"
-version = "0.1.0"
+version = "0.2.0"
 authors = ["Shubham"]
 description = "Apple Game Center (GameKit) for Tauri apps: sign-in, leaderboards, achievements and the dashboard on iOS and macOS."
 edition = "2024"
