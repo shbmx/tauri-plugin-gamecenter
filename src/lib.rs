@@ -1,7 +1,8 @@
 //! Apple Game Center (GameKit) for Tauri apps: sign-in, leaderboard scores, achievements and the
 //! Game Center dashboard.
 //!
-//! The implementation is Swift (`ios/Sources/GameCenterPlugin.swift`) and only runs on **iOS**.
+//! Supported on **iOS 14+** (Swift, `ios/Sources/GameCenterPlugin.swift`) and **macOS 11+**
+//! (Rust through the `objc2` GameKit bindings), with the same commands, results and error codes.
 //! On every other platform the plugin still registers, so one codebase can ship everywhere, but
 //! every command and every [`Gamecenter`] method fails with [`Error::Unsupported`]
 //! (error code `UNSUPPORTED`).
@@ -16,7 +17,7 @@
 //! ```
 //!
 //! Then allow the commands in a capability (`"gamecenter:default"`) and add the
-//! `com.apple.developer.game-center` entitlement to the iOS app. See the README for the full
+//! `com.apple.developer.game-center` entitlement to the iOS and/or macOS app. See the README for the full
 //! setup, including App Store Connect.
 //!
 //! # From Rust
@@ -40,18 +41,22 @@ use tauri::{
 #[cfg(not(target_os = "ios"))]
 mod commands;
 mod error;
+#[cfg(target_os = "macos")]
+mod macos;
 #[cfg(target_os = "ios")]
 mod mobile;
 mod models;
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "macos")))]
 mod unsupported;
 
-pub use error::{Error, Result, UNSUPPORTED};
+pub use error::{Error, GAMEKIT, NO_VIEW, NOT_AUTHENTICATED, Result, UNSUPPORTED};
 pub use models::*;
 
+#[cfg(target_os = "macos")]
+pub use macos::Gamecenter;
 #[cfg(target_os = "ios")]
 pub use mobile::Gamecenter;
-#[cfg(not(target_os = "ios"))]
+#[cfg(not(any(target_os = "ios", target_os = "macos")))]
 pub use unsupported::Gamecenter;
 
 /// Extensions to [`tauri::App`], [`tauri::AppHandle`], [`tauri::WebviewWindow`] and any other
@@ -83,7 +88,9 @@ pub fn init<R: Runtime>() -> TauriPlugin<R> {
     .setup(|app, api| {
       #[cfg(target_os = "ios")]
       let gamecenter = mobile::init(app, api)?;
-      #[cfg(not(target_os = "ios"))]
+      #[cfg(target_os = "macos")]
+      let gamecenter = macos::init(app, api)?;
+      #[cfg(not(any(target_os = "ios", target_os = "macos")))]
       let gamecenter = unsupported::init(app, api)?;
       app.manage(gamecenter);
       Ok(())

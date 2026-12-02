@@ -6,7 +6,7 @@
 [![CI](https://github.com/shbmx/tauri-plugin-gamecenter/actions/workflows/ci.yml/badge.svg)](https://github.com/shbmx/tauri-plugin-gamecenter/actions/workflows/ci.yml)
 
 Apple Game Center (GameKit) for [Tauri 2](https://v2.tauri.app) apps: player sign-in, leaderboard
-scores, achievements and the Game Center dashboard on iOS.
+scores, achievements and the Game Center dashboard on iOS and macOS.
 
 - Quiet sign-in at launch that never shows UI, and interactive sign-in when the player asks for it
 - Submit scores to leaderboards (with an optional context value)
@@ -16,13 +16,19 @@ scores, achievements and the Game Center dashboard on iOS.
 
 ## Platform support
 
-| Platform | Supported | What happens                                                                 |
-| -------- | :-------: | ---------------------------------------------------------------------------- |
-| iOS      |     ✔     | Full support (iOS 14+).                                                      |
-| macOS    |     ✘     | The plugin registers; every call rejects with error code `UNSUPPORTED`.      |
-| Android  |     ✘     | Same: every call rejects with `UNSUPPORTED`. (Game Center is Apple-only.)    |
-| Windows  |     ✘     | Same.                                                                        |
-| Linux    |     ✘     | Same.                                                                        |
+| Platform | Supported | What happens                                                                         |
+| -------- | :-------: | ------------------------------------------------------------------------------------ |
+| iOS      |  **Yes**  | Full support (iOS 14+), implemented in Swift.                                        |
+| macOS    |  **Yes**  | Full support (macOS 11+), implemented in Rust on GameKit. See [macOS setup](#enable-game-center-for-the-macos-app). |
+| Android  |  **No**   | The plugin registers; every call rejects with error code `UNSUPPORTED`. (Game Center is Apple-only.) |
+| Windows  |  **No**   | Same: every call rejects with `UNSUPPORTED`.                                         |
+| Linux    |  **No**   | Same.                                                                                |
+
+Both Apple platforms behave the same: same commands, same results, same error codes. On older OS
+versions (below iOS 14 or macOS 11) the calls reject with `UNSUPPORTED`.
+
+An iOS app running on an Apple silicon Mac as "Designed for iPad" uses the iOS implementation, not
+the macOS one; set it up as an iOS app.
 
 Because the plugin registers everywhere, you can add it unconditionally and ship one codebase to
 every platform. Catch the `UNSUPPORTED` error (or skip the calls) where Game Center is unavailable.
@@ -35,17 +41,17 @@ Add the crate to `src-tauri/Cargo.toml`:
 
 ```toml
 [dependencies]
-tauri-plugin-gamecenter = "0.1"
+tauri-plugin-gamecenter = "0.2"
 ```
 
-Or, to only build it into the iOS app:
+Or, to only build it into the Apple apps:
 
 ```toml
-[target.'cfg(target_os = "ios")'.dependencies]
-tauri-plugin-gamecenter = "0.1"
+[target.'cfg(any(target_os = "ios", target_os = "macos"))'.dependencies]
+tauri-plugin-gamecenter = "0.2"
 ```
 
-(then register it under `#[cfg(target_os = "ios")]` too).
+(then register it under `#[cfg(any(target_os = "ios", target_os = "macos"))]` too).
 
 Add the JavaScript bindings with your package manager:
 
@@ -81,14 +87,13 @@ Allow the commands in a capability, e.g. `src-tauri/capabilities/default.json`:
 }
 ```
 
-Or a separate iOS-only capability, e.g. `src-tauri/capabilities/ios.json`:
+Or a separate capability for the Apple platforms only, e.g. `src-tauri/capabilities/gamecenter.json`:
 
 ```json
 {
-  "$schema": "../gen/schemas/mobile-schema.json",
-  "identifier": "ios-gamecenter",
+  "identifier": "gamecenter",
   "windows": ["main"],
-  "platforms": ["iOS"],
+  "platforms": ["iOS", "macOS"],
   "permissions": ["gamecenter:default"]
 }
 ```
@@ -152,6 +157,71 @@ explicit App IDs). If you use manual signing, regenerate the provisioning profil
 
 Leaderboards and achievements work in development builds as soon as they exist in App Store Connect,
 even before the app is released, for players signed in on the device.
+
+## Enable Game Center for the macOS app
+
+Requires macOS 11 or later. Set `bundle.macOS.minimumSystemVersion` to `"11.0"` (or later) so the
+app doesn't install where Game Center calls would only reject with `UNSUPPORTED`.
+
+### 1. Entitlement
+
+Create `src-tauri/Entitlements.plist`:
+
+```xml
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.game-center</key>
+	<true/>
+</dict>
+</plist>
+```
+
+and point the bundler at it in `tauri.conf.json`:
+
+```json
+{
+  "bundle": {
+    "macOS": {
+      "minimumSystemVersion": "11.0",
+      "entitlements": "./Entitlements.plist"
+    }
+  }
+}
+```
+
+### 2. Signing
+
+`com.apple.developer.game-center` is a restricted entitlement: macOS only honours it in an app
+signed with your team's certificate **and** an embedded provisioning profile that includes Game
+Center for the app's bundle ID.
+
+- **Mac App Store**: sign with an Apple Distribution certificate and a Mac App Store provisioning
+  profile.
+- **Outside the store (Developer ID)**: sign with a Developer ID Application certificate and a
+  Developer ID provisioning profile, then notarize.
+- For development, a Mac Development profile that includes your Mac.
+
+Create the profile in the Apple Developer portal for the App ID with Game Center enabled, and embed
+it with `bundle.macOS.files` (`"embedded.provisionprofile": "./path/to/profile.provisionprofile"`)
+or your signing pipeline. See Tauri's
+[macOS code signing guide](https://v2.tauri.app/distribute/sign/macos/).
+
+An unsigned build (e.g. `tauri dev`) has no entitlement. The app still runs and nothing crashes, but
+GameKit refuses to sign in, so `authenticate` resolves `{ authenticated: false }` and the other calls
+reject with `NOT_AUTHENTICATED`.
+
+### 3. App Store Connect
+
+The macOS app needs an app record whose bundle ID matches `identifier` in `tauri.conf.json`, with
+**macOS** added as a platform and Game Center enabled for it (same steps as for iOS above). If iOS
+and macOS share one bundle ID (a universal purchase), they share leaderboards and achievements.
+
+### macOS UI
+
+GameKit's sign-in sheet and the dashboard are shown as sheets on the app's key window (or main
+window). The quiet/interactive sign-in pattern below works the same as on iOS.
 
 ## Usage (JavaScript / TypeScript)
 
@@ -228,9 +298,9 @@ present on.
 
 | `code`              | Meaning                                                                    |
 | ------------------- | -------------------------------------------------------------------------- |
-| `UNSUPPORTED`       | Not running on iOS.                                                        |
+| `UNSUPPORTED`       | Not running on iOS 14+ or macOS 11+.                                       |
 | `NOT_AUTHENTICATED` | The player is not signed in to Game Center.                                |
-| `NO_VIEW`           | No view controller to present Game Center UI on.                           |
+| `NO_VIEW`           | No view controller (iOS) or window (macOS) to present Game Center UI on.  |
 | `GAMEKIT`           | GameKit returned an error; `message` has its description.                  |
 | `INVALID_ARGUMENT`  | Rejected by the bindings before reaching Game Center (empty ID, non-integer score). |
 | `UNKNOWN`           | Anything else, e.g. the command is not allowed by your capabilities.      |
@@ -249,7 +319,7 @@ async fn game_over(app: tauri::AppHandle, score: i64) -> Result<(), String> {
       .await
       .map_err(|e| e.to_string()),
     Ok(_) => Ok(()),                                         // signed out: skip quietly
-    Err(e) if e.code() == Some(UNSUPPORTED) => Ok(()),       // not iOS
+    Err(e) if e.code() == Some(UNSUPPORTED) => Ok(()),       // not iOS or macOS
     Err(e) => Err(e.to_string()),
   }
 }
@@ -257,7 +327,8 @@ async fn game_over(app: tauri::AppHandle, score: i64) -> Result<(), String> {
 
 Methods: `authenticate(interactive) -> Result<AuthState>`, `is_authenticated() -> Result<bool>`,
 `submit_score(id, score, context)`, `report_achievement(id, percent, show_completion_banner)`,
-`show_dashboard()`. All are `async`. See [docs.rs](https://docs.rs/tauri-plugin-gamecenter).
+`show_dashboard()`. All are `async`. The API is the same on iOS and macOS; failures are
+`tauri_plugin_gamecenter::Error`, whose `code()` gives the codes above. See [docs.rs](https://docs.rs/tauri-plugin-gamecenter).
 
 ## Troubleshooting
 
@@ -280,13 +351,14 @@ Methods: `authenticate(interactive) -> Result<AuthState>`, `is_authenticated() -
 **Sandbox / testing**
 - Development and TestFlight builds use the Game Center sandbox environment. Sign in with a normal
   Apple Account; on recent iOS versions a separate sandbox account isn't needed, and the sign-in
-  sheet or a banner indicates the sandbox.
+  sheet or a banner indicates the sandbox. On macOS, sign in under **System Settings → Game
+  Center**.
 - Sandbox leaderboards and achievements are separate from production. To reset achievements while
   testing, use App Store Connect or `GKAchievement.resetAchievements` from a debug build.
 - The iOS Simulator supports Game Center, but signing in there can be unreliable. Test on a device
   when in doubt.
 
-**Everything rejects with `UNSUPPORTED`**: you're not on iOS. **`UNKNOWN` with "not allowed"**: add
+**Everything rejects with `UNSUPPORTED`**: you're not on iOS 14+ or macOS 11+. **`UNKNOWN` with "not allowed"**: add
 `gamecenter:default` (or the specific `allow-*` permissions) to a capability for that window.
 
 ## Example

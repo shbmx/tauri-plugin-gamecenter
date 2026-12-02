@@ -1,6 +1,7 @@
-//! Rust command handlers, registered on every platform but iOS so that calls reject with a clear
-//! `UNSUPPORTED` error. On iOS no handler is registered and Tauri forwards
-//! `plugin:gamecenter|<command>` straight to the Swift plugin.
+//! Rust command handlers, registered on every platform but iOS. They forward to
+//! [`Gamecenter`](crate::Gamecenter): GameKit on macOS, an `UNSUPPORTED` error elsewhere. On iOS no
+//! handler is registered and Tauri forwards `plugin:gamecenter|<command>` straight to the Swift
+//! plugin.
 
 use tauri::{AppHandle, Runtime, command};
 

@@ -1,4 +1,4 @@
-//! Every platform but iOS: Game Center is unavailable and every call returns
+//! Every platform but iOS and macOS: Game Center is unavailable and every call returns
 //! [`Error::Unsupported`](crate::Error::Unsupported).
 
 use serde::de::DeserializeOwned;
@@ -19,7 +19,7 @@ pub fn init<R: Runtime, C: DeserializeOwned>(
 pub struct Gamecenter<R: Runtime>(#[allow(dead_code)] AppHandle<R>);
 
 impl<R: Runtime> Gamecenter<R> {
-  /// Signs the local player in. See the iOS documentation of this method.
+  /// Signs the local player in. See the iOS or macOS documentation of this method.
   pub async fn authenticate(&self, _interactive: bool) -> Result<AuthState> {
     Err(Error::Unsupported)
   }

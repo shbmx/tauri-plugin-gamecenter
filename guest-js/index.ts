@@ -2,7 +2,7 @@
  * Apple Game Center (GameKit) for Tauri apps: sign-in, leaderboard scores, achievements and the
  * Game Center dashboard.
  *
- * Game Center only exists on iOS. On every other platform each function rejects with a
+ * Supported on iOS 14+ and macOS 11+. On every other platform each function rejects with a
  * {@link GameCenterError} whose `code` is `"UNSUPPORTED"`.
  *
  * @module
@@ -34,7 +34,7 @@ export interface ReportAchievementOptions {
 /**
  * Why a call failed:
  *
- * - `UNSUPPORTED`: not running on iOS.
+ * - `UNSUPPORTED`: not running on iOS 14+ or macOS 11+.
  * - `NOT_AUTHENTICATED`: the local player is not signed in to Game Center.
  * - `NO_VIEW`: there was no view to present Game Center UI on.
  * - `GAMEKIT`: GameKit returned an error (unknown ID, network, sandbox, ...); see `message`.

@@ -1,5 +1,5 @@
-// The commands are implemented in Swift (ios/Sources). This generates their permissions and,
-// when targeting iOS, builds and links the Swift package.
+// The commands are implemented in Swift on iOS (ios/Sources) and in Rust on macOS (src/macos.rs).
+// This generates their permissions and, when targeting iOS, builds and links the Swift package.
 const COMMANDS: &[&str] = &[
   "authenticate",
   "is_authenticated",

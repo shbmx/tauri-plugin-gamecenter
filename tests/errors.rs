@@ -1,22 +1,21 @@
-//! On every platform but iOS the Rust API returns `Error::Unsupported`, which crosses the IPC
-//! boundary as `{ code: "UNSUPPORTED", message }`. These tests run on the host.
-//! (The command handlers only forward to this API, so they behave the same.)
+//! Errors cross the IPC boundary as `{ code, message }`, and off iOS and macOS the Rust API returns
+//! `Error::Unsupported`. These tests run on the host. (The command handlers only forward to this
+//! API, so they behave the same.)
 #![cfg(not(target_os = "ios"))]
 
 use serde_json::json;
-use tauri::test::{MockRuntime, mock_builder, mock_context, noop_assets};
-use tauri_plugin_gamecenter::{Error, GamecenterExt, UNSUPPORTED};
+use tauri_plugin_gamecenter::{Error, GAMEKIT, NO_VIEW, NOT_AUTHENTICATED, UNSUPPORTED};
 
-fn app() -> tauri::App<MockRuntime> {
-  mock_builder()
-    .plugin(tauri_plugin_gamecenter::init())
-    .build(mock_context(noop_assets()))
-    .expect("failed to build app")
-}
-
+#[cfg(not(target_os = "macos"))]
 #[test]
 fn rust_api_returns_unsupported() {
-  let app = app();
+  use tauri::test::{mock_builder, mock_context, noop_assets};
+  use tauri_plugin_gamecenter::GamecenterExt;
+
+  let app = mock_builder()
+    .plugin(tauri_plugin_gamecenter::init())
+    .build(mock_context(noop_assets()))
+    .expect("failed to build app");
   let gamecenter = app.gamecenter();
   let results = tauri::async_runtime::block_on(async {
     [
@@ -28,17 +27,43 @@ fn rust_api_returns_unsupported() {
     ]
   });
   for error in results {
-    let error = error.expect("call should fail off iOS");
+    let error = error.expect("call should fail off iOS and macOS");
     assert!(matches!(error, Error::Unsupported));
     assert_eq!(error.code(), Some(UNSUPPORTED));
   }
 }
 
 #[test]
-fn error_serializes_with_code_and_message() {
-  let value = serde_json::to_value(Error::Unsupported).unwrap();
-  assert_eq!(
-    value,
-    json!({ "code": "UNSUPPORTED", "message": "Game Center is only available on iOS" })
-  );
+fn errors_serialize_with_code_and_message() {
+  let cases = [
+    (
+      Error::Unsupported,
+      json!(UNSUPPORTED),
+      "Game Center is only available on iOS and macOS",
+    ),
+    (
+      Error::NotAuthenticated,
+      json!(NOT_AUTHENTICATED),
+      "Game Center is not signed in",
+    ),
+    (
+      Error::NoView,
+      json!(NO_VIEW),
+      "No screen to show Game Center on",
+    ),
+    (
+      Error::GameKit("unknown leaderboard".into()),
+      json!(GAMEKIT),
+      "unknown leaderboard",
+    ),
+    (
+      Error::Interrupted,
+      json!(null),
+      "The Game Center call was interrupted",
+    ),
+  ];
+  for (error, code, message) in cases {
+    let value = serde_json::to_value(error).unwrap();
+    assert_eq!(value, json!({ "code": code, "message": message }));
+  }
 }
