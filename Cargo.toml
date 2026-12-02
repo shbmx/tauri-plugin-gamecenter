@@ -1,0 +1,70 @@
+[package]
+name = "tauri-plugin-gamecenter"
+version = "0.1.0"
+authors = ["Shubham"]
+description = "Apple Game Center (GameKit) for Tauri apps: sign-in, leaderboards, achievements and the dashboard on iOS."
+edition = "2024"
+rust-version = "1.92"
+license = "MIT OR Apache-2.0"
+readme = "README.md"
+repository = "https://github.com/shbmx/tauri-plugin-gamecenter"
+homepage = "https://github.com/shbmx/tauri-plugin-gamecenter"
+documentation = "https://docs.rs/tauri-plugin-gamecenter"
+keywords = ["tauri", "tauri-plugin", "gamecenter", "gamekit", "ios"]
+categories = ["api-bindings", "game-development", "os::macos-apis"]
+links = "tauri-plugin-gamecenter"
+exclude = [
+  "/.github",
+  "/.tauri",
+  "/target",
+  "/examples",
+  "/dist-js",
+  "/guest-js",
+  "/node_modules",
+  "/package.json",
+  "/pnpm-lock.yaml",
+  "/rollup.config.js",
+  "/tsconfig.json",
+  "/ios/.build",
+  "/ios/.swiftpm",
+  "/ios/Package.resolved",
+]
+
+[package.metadata.docs.rs]
+targets = ["x86_64-unknown-linux-gnu"]
+
+[package.metadata.platforms.support.ios]
+level = "full"
+notes = ""
+
+[package.metadata.platforms.support.macos]
+level = "none"
+notes = "Commands reject with the UNSUPPORTED error code."
+
+[package.metadata.platforms.support.windows]
+level = "none"
+notes = "Commands reject with the UNSUPPORTED error code."
+
+[package.metadata.platforms.support.linux]
+level = "none"
+notes = "Commands reject with the UNSUPPORTED error code."
+
+[package.metadata.platforms.support.android]
+level = "none"
+notes = "Commands reject with the UNSUPPORTED error code."
+
+[dependencies]
+tauri = { version = "2.13", default-features = false }
+serde = { version = "1", features = ["derive"] }
+thiserror = "2"
+
+# Registering the Swift plugin needs Tauri's wry runtime, which every iOS Tauri app uses anyway.
+[target.'cfg(target_os = "ios")'.dependencies]
+tauri = { version = "2.13", default-features = false, features = ["wry"] }
+
+[dev-dependencies]
+serde_json = "1"
+tauri = { version = "2.13", default-features = false, features = ["test"] }
+
+[build-dependencies]
+tauri-plugin = { version = "2.8", features = ["build"] }
