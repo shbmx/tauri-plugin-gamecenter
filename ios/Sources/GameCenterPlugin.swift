@@ -5,6 +5,7 @@
 //   NOT_AUTHENTICATED  the local player is not signed in to Game Center
 //   NO_VIEW            there is no view controller to present Game Center UI on
 //   GAMEKIT            GameKit returned an error (unknown ID, network, sandbox, ...)
+//   UNSUPPORTED        the call needs a newer iOS (submitScore and showDashboard need iOS 14)
 
 import GameKit
 import SwiftRs
@@ -123,6 +124,9 @@ class GameCenterPlugin: Plugin, GKGameCenterControllerDelegate {
   @objc public func submitScore(_ invoke: Invoke) throws {
     let args = try invoke.parseArgs(SubmitScoreArgs.self)
     DispatchQueue.main.async {
+      guard #available(iOS 14.0, *) else {
+        return invoke.reject(Self.needsIOS14, code: "UNSUPPORTED")
+      }
       guard GKLocalPlayer.local.isAuthenticated else {
         return invoke.reject("Game Center is not signed in", code: "NOT_AUTHENTICATED")
       }
@@ -165,6 +169,9 @@ class GameCenterPlugin: Plugin, GKGameCenterControllerDelegate {
   /// Rejects with NOT_AUTHENTICATED or NO_VIEW.
   @objc public func showDashboard(_ invoke: Invoke) {
     DispatchQueue.main.async {
+      guard #available(iOS 14.0, *) else {
+        return invoke.reject(Self.needsIOS14, code: "UNSUPPORTED")
+      }
       guard GKLocalPlayer.local.isAuthenticated else {
         return invoke.reject("Game Center is not signed in", code: "NOT_AUTHENTICATED")
       }
@@ -182,6 +189,10 @@ class GameCenterPlugin: Plugin, GKGameCenterControllerDelegate {
   }
 
   // MARK: Helpers
+
+  /// Tauri may compile this package for an older deployment target than Package.swift states, so
+  /// iOS 14 APIs are guarded at runtime as well.
+  private static let needsIOS14 = "This Game Center call needs iOS 14 or newer"
 
   /// Shows `controller` over whatever is on screen. False when there is nothing to show it on.
   private func present(_ controller: UIViewController, from invoke: Invoke) -> Bool {
